@@ -10,6 +10,10 @@ from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score, adjusted_rand_score
 import os
 import numpy as np
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.svm import SVR
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 # 1. Setup
 os.makedirs('Analysis_Outputs', exist_ok=True)
@@ -72,28 +76,139 @@ plt.tight_layout()
 plt.savefig('Analysis_Outputs/correlation_matrix.png')
 plt.close()
 
-# Regression Model
+# ============================================
+# REGRESSION MODELS COMPARISON
+# ============================================
+
+print("\n=== REGRESSION MODELS COMPARISON ===")
+
 X = df[['App Sessions', 'Distance Travelled (km)']]
 y = df['Calories Burned']
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
-model = LinearRegression().fit(X_train, y_train)
-predictions = model.predict(X_test)
 
-# Calculate comprehensive metrics
-r2 = r2_score(y_test, predictions)
-mae = mean_absolute_error(y_test, predictions)
-rmse = np.sqrt(mean_squared_error(y_test, predictions))
-mape = np.mean(np.abs((y_test - predictions) / y_test)) * 100
+# Model 1: Linear Regression
+print("\n--- Model 1: Linear Regression ---")
+lr_model = LinearRegression().fit(X_train, y_train)
+lr_pred = lr_model.predict(X_test)
 
-print(f"\nRegression Performance Metrics:")
-print(f"  R² Score: {r2:.4f}")
-print(f"  MAE: {mae:.2f} calories")
-print(f"  RMSE: {rmse:.2f} calories")
-print(f"  MAPE: {mape:.1f}%")
+lr_r2 = r2_score(y_test, lr_pred)
+lr_mae = mean_absolute_error(y_test, lr_pred)
+lr_rmse = np.sqrt(mean_squared_error(y_test, lr_pred))
+lr_mape = np.mean(np.abs((y_test - lr_pred) / y_test)) * 100
 
+print(f"  R² Score: {lr_r2:.4f}")
+print(f"  MAE: {lr_mae:.2f} calories")
+print(f"  RMSE: {lr_rmse:.2f} calories")
+print(f"  MAPE: {lr_mape:.1f}%")
+
+# Model 2: Gradient Boosting Regressor
+print("\n--- Model 2: Gradient Boosting Regressor ---")
+gb_model = GradientBoostingRegressor(n_estimators=100, learning_rate=0.1, random_state=42)
+gb_model.fit(X_train, y_train)
+gb_pred = gb_model.predict(X_test)
+
+gb_r2 = r2_score(y_test, gb_pred)
+gb_mae = mean_absolute_error(y_test, gb_pred)
+gb_rmse = np.sqrt(mean_squared_error(y_test, gb_pred))
+gb_mape = np.mean(np.abs((y_test - gb_pred) / y_test)) * 100
+
+print(f"  R² Score: {gb_r2:.4f}")
+print(f"  MAE: {gb_mae:.2f} calories")
+print(f"  RMSE: {gb_rmse:.2f} calories")
+print(f"  MAPE: {gb_mape:.1f}%")
+
+# Model 3: Support Vector Regressor
+print("\n--- Model 3: Support Vector Regressor ---")
+svr_model = make_pipeline(StandardScaler(), SVR(kernel='rbf', C=1.0, epsilon=0.1))
+svr_model.fit(X_train, y_train)
+svr_pred = svr_model.predict(X_test)
+
+svr_r2 = r2_score(y_test, svr_pred)
+svr_mae = mean_absolute_error(y_test, svr_pred)
+svr_rmse = np.sqrt(mean_squared_error(y_test, svr_pred))
+svr_mape = np.mean(np.abs((y_test - svr_pred) / y_test)) * 100
+
+print(f"  R² Score: {svr_r2:.4f}")
+print(f"  MAE: {svr_mae:.2f} calories")
+print(f"  RMSE: {svr_rmse:.2f} calories")
+print(f"  MAPE: {svr_mape:.1f}%")
+
+# ============================================
+# REGRESSION MODEL COMPARISON VISUALIZATION
+# ============================================
+
+print("\n=== GENERATING REGRESSION COMPARISON VISUALIZATIONS ===")
+
+# Create comparison table
+comparison_df = pd.DataFrame({
+    'Model': ['Linear Regression', 'Gradient Boosting', 'SVR'],
+    'R² Score': [lr_r2, gb_r2, svr_r2],
+    'MAE': [lr_mae, gb_mae, svr_mae],
+    'RMSE': [lr_rmse, gb_rmse, svr_rmse],
+    'MAPE (%)': [lr_mape, gb_mape, svr_mape]
+})
+
+# Save comparison table
+comparison_df.to_csv('Analysis_Outputs/regression_comparison.csv', index=False)
+print("  ✓ regression_comparison.csv saved")
+
+# Visualization 1: Model Performance Comparison Bar Chart
+fig, axes = plt.subplots(2, 2, figsize=(14, 10))
+fig.suptitle('Regression Model Performance Comparison', fontsize=16, fontweight='bold')
+
+metrics = ['R² Score', 'MAE', 'RMSE', 'MAPE (%)']
+for idx, (ax, metric) in enumerate(zip(axes.flat, metrics)):
+    if metric in ['MAE', 'RMSE']:
+        # Lower is better for these metrics
+        colors = ['coral', 'cornflowerblue', 'lightgreen']
+    else:
+        # Higher is better for R² and MAPE (though MAPE is error, lower is better)
+        colors = ['lightgreen', 'cornflowerblue', 'coral']
+    
+    ax.bar(comparison_df['Model'], comparison_df[metric], color=colors, alpha=0.7)
+    ax.set_title(f'Comparison of {metric}')
+    ax.set_ylabel(metric)
+    ax.set_xlabel('Model')
+    ax.tick_params(axis='x', rotation=15)
+    
+    # Add value labels on bars
+    for i, v in enumerate(comparison_df[metric]):
+        ax.text(i, v + (0.01 * max(comparison_df[metric])), f'{v:.3f}', 
+                ha='center', va='bottom', fontsize=9)
+
+plt.tight_layout()
+plt.savefig('Analysis_Outputs/regression_comparison_bars.png', dpi=100, bbox_inches='tight')
+plt.close()
+print("  ✓ regression_comparison_bars.png saved")
+
+# Visualization 2: Scatter plot comparison of all three models
+fig, axes = plt.subplots(1, 3, figsize=(18, 5))
+fig.suptitle('Actual vs Predicted: Regression Model Comparison', fontsize=16, fontweight='bold')
+
+models = [
+    ('Linear Regression', lr_pred, lr_r2),
+    ('Gradient Boosting', gb_pred, gb_r2),
+    ('SVR', svr_pred, svr_r2)
+]
+
+for ax, (name, pred, r2) in zip(axes, models):
+    ax.scatter(y_test, pred, alpha=0.5, label='Predictions')
+    ax.plot([y.min(), y.max()], [y.min(), y.max()], 'r--', label=f'R²={r2:.3f}')
+    ax.set_xlabel('Actual Calories Burned')
+    ax.set_ylabel('Predicted Calories Burned')
+    ax.set_title(name)
+    ax.legend()
+    ax.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('Analysis_Outputs/regression_scatter_comparison.png', dpi=100, bbox_inches='tight')
+plt.close()
+print("  ✓ regression_scatter_comparison.png saved")
+
+# Keep the original regression performance for backward compatibility
 plt.figure(figsize=(8, 6))
-plt.scatter(y_test, predictions, alpha=0.5, label='Actual Data')
-plt.plot([y.min(), y.max()], [y.min(), y.max()], 'r--', label=f'Ideal Prediction (R²={r2:.2f})')
+plt.scatter(y_test, lr_pred, alpha=0.5, label='Linear Regression')
+plt.plot([y.min(), y.max()], [y.min(), y.max()], 'r--', label=f'Ideal Prediction (R²={lr_r2:.2f})')
 plt.xlabel('Actual Calories Burned')
 plt.ylabel('Predicted Calories Burned')
 plt.legend()
@@ -124,7 +239,7 @@ comparison = pd.crosstab(df['Cluster_Label'], df['Activity Level'], rownames=['K
 print("\n--- Cluster vs Original Label Distribution ---")
 print(comparison)
 
-# Clustering Performance Metrics (MOVED HERE - AFTER Cluster_Label is created)
+# Clustering Performance Metrics 
 silhouette = silhouette_score(features, kmeans.labels_)
 ari = adjusted_rand_score(df['Activity Level'], df['Cluster_Label'])
 
@@ -190,7 +305,7 @@ bias_df.to_csv('Analysis_Outputs/cultural_bias_analysis.csv', index=False)
 print("\n✓ cultural_bias_analysis.csv saved")
 
 # ============================================
-# CULTURAL RELEVANCE VISUALIZATIONS (ADDED)
+# CULTURAL RELEVANCE VISUALIZATIONS
 # ============================================
 
 print("\n=== GENERATING CULTURAL RELEVANCE VISUALIZATIONS ===")
